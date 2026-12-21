@@ -18,6 +18,7 @@ jobs:
         include:
           - php-version: '8.3'
             main: true
+            nightly: false
           - php-version: '8.4'
             nightly: true
     name: PHP ${{ matrix.php-version }}

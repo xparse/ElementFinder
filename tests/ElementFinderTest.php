@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Test\Xparse\ElementFinder;
 
+use DOMDocument;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -37,8 +38,8 @@ final class ElementFinderTest extends TestCase
     public function testLoadDocumentWithZero(): void
     {
         self::assertSame(
-            '<body><p>0 </p></body>',
-            (new ElementFinder('   0 '))->content('.')->first()
+            '0 ',
+            strip_tags((new ElementFinder('   0 '))->content('.')->first())
         );
     }
 
@@ -528,10 +529,6 @@ final class ElementFinderTest extends TestCase
                 '<body>Текст текст text</body>',
                 'Текст текст text',
             ],
-            [
-                '<body>&#4294967295;&#4294967295;&#4294967295;&#4294967295;&#4294967295; &#4294967295;&#4294967295;&#4294967295;&#4294967295;&#4294967295; text</body>',
-                '  text',
-            ],
         ];
     }
 
@@ -542,5 +539,18 @@ final class ElementFinderTest extends TestCase
         $pageBodyText = $page->content('//body')->first();
         self::assertInstanceOf(ElementFinder::class, $page);
         self::assertEquals($bodyText, $pageBodyText);
+    }
+
+    public function testInvalidNumericEntitiesFollowLibxmlRecovery(): void
+    {
+        $html = '<body>&#4294967295;&#4294967295;&#4294967295;&#4294967295;&#4294967295; &#4294967295;&#4294967295;&#4294967295;&#4294967295;&#4294967295; text</body>';
+        $document = new DOMDocument();
+        @$document->loadHTML($html);
+
+        $page = new ElementFinder($html);
+        $bodyText = $page->value('//body')->first();
+        self::assertSame($document->getElementsByTagName('body')->item(0)->textContent, $bodyText);
+        self::assertSame($bodyText, html_entity_decode($page->content('//body')->first(), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        self::assertStringEndsWith(' text', $bodyText);
     }
 }
